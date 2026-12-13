@@ -25,16 +25,37 @@ class SeekingMedia extends EventTarget {
   removeAttribute() {} load() {}
 }
 
-function setup() {
+function setup(options) {
   const starts = [];
   const context = { currentTime: 0, resume: async () => {}, destination: {},
     createGain: () => ({ gain: {}, connect() {} }),
     createBufferSource: () => ({ playbackRate: {}, connect() {}, disconnect() {}, stop() {}, start(at, offset) { starts.push({ at, offset }); } }),
   };
-  const audio = new AudioTransport(() => context);
+  const audio = new AudioTransport(() => context, options);
   audio.media = new SeekingMedia();
   return { audio, context, starts };
 }
+
+test('iOS transport keeps the same media playing across normal and changed rates', async () => {
+  const { audio, starts } = setup({ preferMedia: true });
+  audio.buffer = { duration: 120 };
+  await audio.play();
+  audio.media.current = 8;
+  const seeks = audio.media.seeks;
+  audio.setRate(0.75);
+  assert.equal(audio.time, 8);
+  assert.equal(audio.media.playbackRate, 0.75);
+  assert.equal(audio.media.paused, false);
+  audio.media.current = 9;
+  audio.setRate(1);
+  audio.setPreservePitch(false);
+  assert.equal(audio.time, 9);
+  assert.equal(audio.media.playbackRate, 1);
+  assert.equal(audio.media.preservesPitch, false);
+  assert.equal(audio.media.seeks, seeks);
+  assert.equal(audio.media.plays, 1);
+  assert.equal(starts.length, 0);
+});
 
 test('从时间滑条结尾重播时先通知视图回到音频零秒，正负 offset 与零秒特效均保留', async () => {
   for (const offset of [-500, 0, 500]) {

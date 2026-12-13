@@ -69,8 +69,8 @@
   .phira-editor .workspace { overflow:hidden; }
   .phira-editor > footer { min-width:0!important;max-width:100%;overflow-x:auto!important; }
   .phira-editor .inspector { min-height:0!important; }
-  .phira-editor.pro-keyboard-editing > :is(header,footer,.transport,.pro-panel-dock),
-  .phira-editor.pro-keyboard-editing :is(.editor-toolbar,.timeline-head,.editor-footer,.view-controls-inline,[data-skin-group=view]) { display:none!important; }
+  .phira-editor.pro-keyboard-editing > :is(header,footer,.transport,.pro-panel-dock):not(:focus-within),
+  .phira-editor.pro-keyboard-editing :is(.editor-toolbar,.timeline-head,.editor-footer,.view-controls-inline,[data-skin-group=view]):not(:focus-within) { display:none!important; }
   .phira-editor .inspector-tabs { position:static!important; }
   .phira-editor .inspector [data-panel]:not([hidden]) { overflow:visible!important;max-height:none; }
   .phira-editor .pro-fold-panel { position:relative; }

@@ -3,6 +3,7 @@ import { pcmWave } from './pcm-wave.mjs';
 import { ResourceCache } from '../core/resource-cache.mjs';
 import { t } from '../i18n.mjs';
 import { decodeEditorAudio, nativeAudioWave } from './audio-decode.mjs';
+import { isIOS } from './device.mjs';
 
 function loadMediaSource(media, url, name, signal) {
   return new Promise((resolve, reject) => {
@@ -20,7 +21,10 @@ function loadMediaSource(media, url, name, signal) {
 }
 
 export class AudioTransport {
-  constructor(contextFactory = () => new AudioContext(), { playbackCacheBytes = 192 * 1024 ** 2, playbackCacheEntries = 3 } = {}) {
+  constructor(contextFactory = () => new AudioContext(), {
+    playbackCacheBytes = 192 * 1024 ** 2, playbackCacheEntries = 3,
+    preferMedia = Boolean(globalThis.phiraEditor) && isIOS(),
+  } = {}) {
     this.contextFactory = contextFactory;
     this.context = null;
     this.buffer = null;
@@ -33,6 +37,7 @@ export class AudioTransport {
     this.loadRevision = 0;
     this.playRevision = 0;
     this.preservePitch = true;
+    this.preferMedia = preferMedia;
     this.media = null;
     this.mediaStart = null;
     this.playbackOverride = null;
@@ -148,7 +153,8 @@ export class AudioTransport {
     } catch (error) { this.disposePlaybackOverride(override); throw error; }
   }
   get duration() { return this.buffer?.duration || this.media?.duration || this.streamDuration || 600; }
-  get usesMedia() { return Boolean(this.playbackMedia && (!this.playbackBuffer || this.preservePitch && this.rate !== 1)); }
+  // Keep iOS playback on the same WebKit clock when switching to/from 1×.
+  get usesMedia() { return Boolean(this.playbackMedia && (this.preferMedia || !this.playbackBuffer || this.preservePitch && this.rate !== 1)); }
   get clockReady() {
     const media = this.playbackMedia;
     return this.playing && (!this.usesMedia || this.position < 0 || !this.mediaStart && !media.seeking && media.paused !== true && (media.readyState === undefined || media.readyState >= 2));
@@ -252,13 +258,13 @@ export class AudioTransport {
 
   setRate(rate) {
     if (!Number.isFinite(rate) || rate <= 0) throw new Error(t('audio.sde2da75'));
+    if (rate === this.rate) return;
     const position = this.time;
     const wasMedia = this.usesMedia;
     this.rate = rate;
     if (this.playbackMedia) this.playbackMedia.playbackRate = rate;
     if (wasMedia && this.usesMedia) {
       this.position = position; this.anchor = this.context?.currentTime ?? 0;
-      this.playbackMedia.playbackRate = rate;
       if (!this.mediaStart) this.playRevision++;
     } else this.seek(position);
   }
